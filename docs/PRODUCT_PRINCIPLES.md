@@ -2,6 +2,10 @@
 
 > Estes princípios orientam decisões de produto e engenharia. Devem ser respeitados por qualquer pessoa ou agente que trabalhe no projeto. Conflitos entre princípios devem ser resolvidos explicitamente e, quando relevantes, registrados em ADR.
 
+## Simplicidade operacional
+
+O usuário deve conseguir delegar e acompanhar atividades sem conhecer os mecanismos tecnológicos utilizados pela plataforma. A interface deve utilizar conceitos e linguagem do domínio profissional do usuário. Ver [experiência do produto e execução de rotinas](product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md).
+
 ## Human-in-the-loop
 
 Humanos permanecem responsáveis por decisões críticas e exceções. Funcionários digitais executam trabalho delegado; pessoas aprovam, supervisionam e respondem pelo resultado. Nenhuma ação crítica deve ocorrer sem possibilidade de revisão humana.

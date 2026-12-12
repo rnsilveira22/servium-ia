@@ -43,6 +43,14 @@ Todo agente deve:
 13. informar riscos ou pendências;
 14. nunca inserir credenciais no repositório.
 
+## Experiência operacional e simplicidade
+
+Todos os agentes devem respeitar as diretrizes de experiência operacional e simplicidade do Servium IA durante análises, especificações, implementação e revisão de interfaces.
+
+Não transferir complexidade técnica para o usuário operacional.
+
+Referência obrigatória: [`product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md`](product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md). Essa diretriz não amplia o escopo do MVP.
+
 ## Regra de implementação
 
 Futuras implementações **devem seguir a especificação validada do MVP** — em especial [`product/MVP_SCOPE.md`](product/MVP_SCOPE.md), [`product/FUNCTIONAL_REQUIREMENTS.md`](product/FUNCTIONAL_REQUIREMENTS.md) e [`product/NON_FUNCTIONAL_REQUIREMENTS.md`](product/NON_FUNCTIONAL_REQUIREMENTS.md). Não implementar requisitos fora do escopo definido, nem funcionalidades marcadas como `Won't` ou *Out of Scope*, sem decisão documentada que revise o escopo.
@@ -84,6 +92,7 @@ Se um agente precisar de uma dessas premissas para propor algo, deve registrá-l
 | [`PROJECT_INDEX.md`](PROJECT_INDEX.md) | Mapa da documentação |
 | [`product/MVP_DISCOVERY.md`](product/MVP_DISCOVERY.md) | Hipótese central do MVP |
 | [`product/MVP_SCOPE.md`](product/MVP_SCOPE.md) | Escopo IN/OUT do MVP |
+| [`product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md`](product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md) | Diretriz de experiência do usuário e execução simplificada de rotinas |
 | [`architecture/README.md`](architecture/README.md) | Proposta arquitetural do MVP e índice de documentos |
 | [`architecture/DOMAIN_BOUNDARIES.md`](architecture/DOMAIN_BOUNDARIES.md) | Módulos e fronteiras — referência para qualquer implementação |
 | [`decisions/README.md`](decisions/README.md) | ADRs: processo e decisões (verificar status antes de usar) |

@@ -8,6 +8,7 @@
 |---|---|
 | [`MVP_DISCOVERY.md`](MVP_DISCOVERY.md) | **Documento central**: problema do MVP, cliente-alvo, dores, hipótese de solução e critérios para avançar. |
 | [`MVP_SCOPE.md`](MVP_SCOPE.md) | Escopo rígido do MVP (In/Out of Scope, critérios de entrada e conclusão). |
+| [`PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md`](PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md) | Diretriz obrigatória de experiência do usuário e execução simplificada de rotinas; não altera o escopo do MVP. |
 | [`PERSONAS.md`](PERSONAS.md) | Personas operacionais preliminares do MVP. |
 | [`CANDIDATE_ROUTINES.md`](CANDIDATE_ROUTINES.md) | Catálogo e ranking preliminar de rotinas candidatas à automação. |
 | [`FIRST_DIGITAL_EMPLOYEE.md`](FIRST_DIGITAL_EMPLOYEE.md) | Especificação do primeiro Funcionário Digital (hipótese). |
