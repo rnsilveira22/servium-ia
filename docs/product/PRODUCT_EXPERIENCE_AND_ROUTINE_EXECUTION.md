@@ -7,9 +7,10 @@
 Este documento orienta **como o produto deve ser experimentado**. Ele não é requisito funcional, decisão arquitetural nem autorização de implementação.
 
 - **Não altera o MVP.** O que entra e o que não entra continua definido em [`MVP_SCOPE.md`](MVP_SCOPE.md).
+- As seções 3 e 4 orientam a evolução do produto e **não exigem, por si, mudança nas telas do MVP**.
 - **Não substitui** os [ADRs](../decisions/README.md), os [requisitos funcionais](FUNCTIONAL_REQUIREMENTS.md) e [não funcionais](NON_FUNCTIONAL_REQUIREMENTS.md) nem os Human Gates da Factory.
 - **Catálogo ampliado, novos funcionários digitais e integrações** citados aqui são direção de evolução futura, **sujeita a discovery, priorização e aprovação**.
-- A [especificação de experiência do MVP](MVP_EXPERIENCE_SPEC_v1.md) continua sendo a referência sobre a experiência visual do MVP, com o status de aprovação que ela própria declara.
+- A [especificação de experiência do MVP](MVP_EXPERIENCE_SPEC_v1.md) continua sendo a referência sobre a experiência e o UX/UI do MVP, com o status de aprovação que ela própria declara.
 
 ## 1. Posicionamento
 
