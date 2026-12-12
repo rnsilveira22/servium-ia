@@ -55,6 +55,7 @@ README.md
 ├── Produto ................... docs/product/README.md
 │   ├── Discovery do MVP ...... docs/product/MVP_DISCOVERY.md
 │   ├── Escopo do MVP ......... docs/product/MVP_SCOPE.md
+│   ├── Experiência e rotinas . docs/product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md
 │   ├── Personas .............. docs/product/PERSONAS.md
 │   ├── Rotinas candidatas .... docs/product/CANDIDATE_ROUTINES.md
 │   ├── 1º Funcionário Digital  docs/product/FIRST_DIGITAL_EMPLOYEE.md
@@ -126,6 +127,7 @@ README.md
 | [`product/README.md`](product/README.md) | Hub da documentação de produto. |
 | [`product/MVP_DISCOVERY.md`](product/MVP_DISCOVERY.md) | Documento central do discovery: problema do MVP, cliente, dores, hipótese de solução e critérios para avançar. |
 | [`product/MVP_SCOPE.md`](product/MVP_SCOPE.md) | Definição rígida de escopo: In Scope, Out of Scope, critérios de entrada/conclusão. |
+| [`product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md`](product/PRODUCT_EXPERIENCE_AND_ROUTINE_EXECUTION.md) | Diretriz obrigatória de experiência do usuário e execução simplificada de rotinas; não altera o escopo do MVP. |
 | [`product/PERSONAS.md`](product/PERSONAS.md) | Personas operacionais preliminares relevantes para o MVP. |
 | [`product/CANDIDATE_ROUTINES.md`](product/CANDIDATE_ROUTINES.md) | Catálogo e ranking preliminar das rotinas candidatas à automação. |
 | [`product/FIRST_DIGITAL_EMPLOYEE.md`](product/FIRST_DIGITAL_EMPLOYEE.md) | Especificação hipotética do primeiro Funcionário Digital: missão, limites, permissões, exceções. |
