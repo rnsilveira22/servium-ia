@@ -9,6 +9,8 @@ export async function createDriver(): Promise<WebDriver> {
   const chromedriver = require('chromedriver');
 
   const options = new chrome.Options();
+  // Sem isto, o Selenium usa o Chrome do sistema, que pode ser incompatível com o chromedriver.
+  if (process.env.CHROME_BIN) options.setChromeBinaryPath(process.env.CHROME_BIN);
   if (ENV.HEADLESS) {
     options.addArguments('--headless=new');
   }

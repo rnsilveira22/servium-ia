@@ -58,6 +58,7 @@ jobs:
       E2E_WEB_URL: http://localhost:5173
       E2E_API_URL: http://localhost:3000
       HEADLESS: '1'
+      CHROME_BIN: /opt/chrome/chrome-linux64/chrome
 
     steps:
       - uses: actions/checkout@v4
