@@ -20,7 +20,8 @@ import type {
   ResultadoEnvio,
 } from '../motor/channel';
 
-const SCOPES = ['https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.readonly'];
+// openid + email: sem eles o Google não devolve o id_token que identifica a caixa conectada.
+const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.send', 'https://www.googleapis.com/auth/gmail.readonly'];
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
 const DEFAULT_TIMEOUT_MS = 15_000;

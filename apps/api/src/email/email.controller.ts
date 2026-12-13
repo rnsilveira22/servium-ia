@@ -3,6 +3,7 @@ import type { Client } from 'pg';
 
 import { RequireAuth, Roles, type AuthedRequest } from '../auth/auth.guard';
 import { GmailConfig, buildAuthUrl, exchangeCode } from './gmail-adapter';
+import { assinarState, validarState } from './oauth-state';
 
 function getConfig(): GmailConfig {
   const clientId = process.env.GMAIL_CLIENT_ID;
@@ -23,29 +24,25 @@ export class EmailController {
   @Get('authorize')
   @Roles('admin')
   authorize(@Req() req: AuthedRequest) {
-    const state = `${req.sessao!.tenantId}:${req.sessao!.operadorId}`;
-    return { url: buildAuthUrl(getConfig(), state) };
+    const cfg = getConfig();
+    const state = assinarState(cfg.clientSecret, req.sessao!.tenantId, req.sessao!.operadorId);
+    return { url: buildAuthUrl(cfg, state) };
   }
 
   /** Passo 2: callback do Google — troca code por tokens. */
   @Get('callback')
-  async callback(@Query() query: { code?: string; state?: string }) {
+  @Roles('admin')
+  async callback(@Req() req: AuthedRequest, @Query() query: { code?: string; state?: string }) {
     if (!query.code || !query.state) throw new BadRequestException('code e state obrigatórios');
-    const [tenantId] = query.state.split(':');
-    if (!tenantId) throw new BadRequestException('state inválido');
-
-    // Conexão admin para gravar tokens (tenant_id validado pelo state)
-    const { Client } = await import('pg');
-    const { ADMIN_URL } = await import('@servium-ia/db');
-    const admin = new Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    try {
-      await admin.query('SELECT set_config($1,$2,false)', ['app.tenant_id', tenantId]);
-      const { email } = await exchangeCode(getConfig(), query.code, admin, tenantId);
-      return { ok: true, email };
-    } finally {
-      void admin.end();
+    const cfg = getConfig();
+    const { tenantId, operadorId } = req.sessao!;
+    if (typeof query.state !== 'string' || !validarState(cfg.clientSecret, query.state, tenantId, operadorId)) {
+      throw new BadRequestException('state inválido ou expirado');
     }
+
+    // Grava pela conexão da sessão (RLS): o tenant nunca vem da URL.
+    const { email } = await exchangeCode(cfg, query.code, this.pg(req), tenantId);
+    return { ok: true, email };
   }
 
   /** Listar tokens configurados (sem expor credenciais). */
