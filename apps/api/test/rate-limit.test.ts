@@ -17,6 +17,10 @@ const EMAIL_IP = 'admin@rl-ip.local';
 
 let admin: pg.Client;
 
+// A janela é fixa (floor(agora/janela)): começar no início dela evita que o
+// contador zere no meio do teste e devolva 401 no lugar de 429.
+const inicioDaJanela = (ms: number) => new Promise((res) => setTimeout(res, ms - (Date.now() % ms) + 20));
+
 async function criarOperador(ten: string, slug: string, email: string) {
   const { hash } = await import('@node-rs/argon2');
   await admin.query("INSERT INTO tenants (id, nome, slug) VALUES ($1,'RL',$2)", [ten, slug]);
@@ -31,7 +35,7 @@ async function criarOperador(ten: string, slug: string, email: string) {
 
 describe('SRV-30 · rate limit por conta (CA-B-1) e expiração (CA-B-3)', () => {
   const ACCT_MAX = 3;
-  const ACCT_WINDOW = 1000;
+  const ACCT_WINDOW = 3000;
   let app: INestApplication;
   let req: supertest.Agent;
 
@@ -62,6 +66,7 @@ describe('SRV-30 · rate limit por conta (CA-B-1) e expiração (CA-B-3)', () =>
   });
 
   it('CA-B-1: após N falhas consecutivas a conta é bloqueada (429) e audita login_block', async () => {
+    await inicioDaJanela(ACCT_WINDOW);
     // as primeiras ACCT_MAX falhas são 401 (credenciais inválidas) e a ACCT_MAXª cruza o limite
     for (let i = 0; i < ACCT_MAX; i++) {
       const r = await req.post('/auth/login').send({ slug: SLUG_ACCT, email: EMAIL_ACCT, senha: 'errada' });
@@ -108,7 +113,7 @@ describe('SRV-30 · rate limit por conta (CA-B-1) e expiração (CA-B-3)', () =>
 
 describe('SRV-30 · rate limit por IP (CA-B-2)', () => {
   const IP_MAX = 3;
-  const IP_WINDOW = 2000;
+  const IP_WINDOW = 3000;
   let app: INestApplication;
   let req: supertest.Agent;
 
@@ -139,6 +144,7 @@ describe('SRV-30 · rate limit por IP (CA-B-2)', () => {
   });
 
   it('CA-B-2: falhas acumulam no limite por IP (429 genérico)', async () => {
+    await inicioDaJanela(IP_WINDOW);
     for (let i = 0; i < IP_MAX; i++) {
       const r = await req.post('/auth/login').send({ slug: SLUG_IP, email: EMAIL_IP, senha: 'errada' });
       expect(r.status).toBe(401);
