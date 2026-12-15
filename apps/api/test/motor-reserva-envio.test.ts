@@ -75,9 +75,9 @@ describe('cobrança · segunda rodada', () => {
     await cobrar(canal);
 
     expect(canal.enviadas).toHaveLength(2);
-    const { rows } = await admin.query("SELECT status FROM mensagens_comunicacao WHERE item_ciclo_id=$1 ORDER BY criado_em", [itemId]);
+    const { rows } = await admin.query('SELECT status FROM mensagens_comunicacao WHERE item_ciclo_id=$1 ORDER BY criado_em', [itemId]);
     expect(rows.map((r) => r.status)).toEqual(['enviado', 'enviado']);
-    expect(await item()).toMatchObject({ estado: 'aguardando' });
+    expect(await item()).toMatchObject({ estado: 'aguardando', tentativas: 2 });
   });
 });
 

@@ -210,7 +210,7 @@ describe('M1-OPS-03 · cobrarItem — sucesso, retry e escalada_limite', () => {
     canal.enviadas = [];
     const { cicloId } = await novoCicloIds();
     await ctx.query(
-      `UPDATE ciclos SET config='{"frequencia_horas":0,"tentativas_max":3,"horario_inicio":0,"horario_fim":24}' WHERE id=$1`,
+      `UPDATE ciclos SET config='{"frequencia_horas":24,"tentativas_max":3,"horario_inicio":0,"horario_fim":24}' WHERE id=$1`,
       [cicloId]
     );
     await enqueue(ctx, { tipo: 'ciclo.ativar', payload: { ciclo_id: cicloId }, idempotencyKey: `cobrar-ativar:${cicloId}` });

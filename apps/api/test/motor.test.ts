@@ -165,7 +165,7 @@ describe("SRV-15 · motor end-to-end (handlers diretos, canal fake)", () => {
     await ctx.query("INSERT INTO ciclos (id,tenant_id,obrigacao_id) VALUES ($1,$2,$3)", [cicloId, TEN, obrigId]);
     // config full-window para ser determinístico
     await ctx.query(
-      `UPDATE ciclos SET config='{"frequencia_horas":0,"tentativas_max":3,"horario_inicio":0,"horario_fim":24}' WHERE id=$1`,
+      `UPDATE ciclos SET config='{"frequencia_horas":24,"tentativas_max":3,"horario_inicio":0,"horario_fim":24}' WHERE id=$1`,
       [cicloId]
     );
     await enqueue(ctx, { tipo: "ciclo.ativar", payload: { ciclo_id: cicloId }, idempotencyKey: `ativar:${cicloId}` });

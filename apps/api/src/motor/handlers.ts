@@ -230,15 +230,9 @@ export const cobrarItem =
 
     // Para canal síncrono (FakeChannel / pilot): envio + registro = atômico ⇒ vai direto aguardando.
     // Canal assíncrono real (#18) passaria por cobrado → aguardando em dois steps.
-    if (!podeTransicionar(item.estado, "aguardando")) {
-      // Item já em 'aguardando' (rodada seguinte): o comportamento anterior não contava a tentativa
-      // aqui (ver follow-up). Só confirma a reserva para não virar falso "envio não confirmado".
-      await ctx.query(
-        `UPDATE mensagens_comunicacao SET status='enviado', message_id=$3 WHERE tenant_id=$1 AND idempotency_key=$2`,
-        [job.tenant_id, chave, resultado.messageId ?? null]
-      );
-      return;
-    }
+    // Rodada seguinte (já 'aguardando'): mantém o estado, mas CONTA a tentativa — sem isso a
+    // cobrança se repetia sem nunca escalar (limite social).
+    if (item.estado !== "aguardando" && !podeTransicionar(item.estado, "aguardando")) return;
     const novoEstado = "aguardando";
     await ctx.query('BEGIN');
     try {
