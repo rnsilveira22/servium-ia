@@ -25,6 +25,9 @@ export interface MotorDeps {
   serviceId?: string;
 }
 
+/** Reserva `novo` mais nova que isto é um envio em andamento, não um envio sem confirmação. */
+const RESERVA_EM_ANDAMENTO_S = 120;
+
 type Handler = (job: Job, ctx: Client) => Promise<void>;
 
 /**
@@ -129,11 +132,13 @@ export const cobrarItem =
     if (!item || !item.email) return;
 
     const chave = chaveCobranca(itemId, item.tentativas + 1);
-    const { rows: previa } = await ctx.query<{ status: string }>(
-      'SELECT status FROM mensagens_comunicacao WHERE tenant_id=$1 AND idempotency_key=$2',
+    const { rows: previa } = await ctx.query<{ status: string; idade_s: number }>(
+      'SELECT status, extract(epoch FROM now() - criado_em)::float AS idade_s FROM mensagens_comunicacao WHERE tenant_id=$1 AND idempotency_key=$2',
       [job.tenant_id, chave]
     );
     if (previa[0]?.status === 'novo') {
+      // reserva recente = outro worker está enviando agora; não interferir (o próximo tick reavalia)
+      if (previa[0]!.idade_s < RESERVA_EM_ANDAMENTO_S) return;
       // B-2 F-1: houve tentativa de envio sem confirmação. Reenviar pode duplicar a cobrança
       // ao cliente; uma pessoa verifica se o e-mail saiu.
       await escalarEnvioNaoConfirmado(ctx, job.tenant_id, itemId, item.estado, chave, item.tentativas, deps.serviceId);

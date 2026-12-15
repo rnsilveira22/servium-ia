@@ -82,6 +82,19 @@ describe('cobrança · segunda rodada', () => {
 });
 
 describe('cobrança · falha depois do envio (B-2 F-1)', () => {
+  it('reserva recente (envio em andamento em outro worker) ⇒ não escala nem reenvia', async () => {
+    await admin.query(
+      `INSERT INTO mensagens_comunicacao (tenant_id,item_ciclo_id,direcao,destinatario,idempotency_key,status)
+       VALUES ($1,$2,'envio','c@r.local',$3,'novo')`,
+      [TEN, itemId, `cobrar:${itemId}:r1`]
+    );
+    const canal = new FakeChannel();
+    await cobrar(canal);
+
+    expect(canal.enviadas).toHaveLength(0);
+    expect((await item()).estado).toBe('pendente');
+  });
+
   it.each([
     ['na auditoria', /INSERT INTO eventos_auditoria/],
     ['no registro da mensagem', /mensagens_comunicacao\s+SET/],
@@ -90,6 +103,7 @@ describe('cobrança · falha depois do envio (B-2 F-1)', () => {
     const falha = sabotarQuery(ctx, padrao);
     await expect(cobrar(canal)).rejects.toThrow('sabotagem');
     falha.desfazer();
+    await envelhecer();
     await cobrar(canal);
     await cobrar(canal);
 
@@ -115,6 +129,7 @@ describe('cobrança · falha depois do envio (B-2 F-1)', () => {
       enviar: async () => (chamadas++, { ok: false, incerto: true, erro: 'timeout' }),
     };
     await expect(cobrar(canal)).rejects.toThrow('canal falhou');
+    await envelhecer();
     await cobrar(canal);
 
     expect(chamadas).toBe(1);
