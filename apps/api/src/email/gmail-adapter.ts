@@ -263,7 +263,8 @@ export class GmailAdapter implements CommunicationChannel, Recebedor {
       }
       return { ok: true, messageId };
     } catch (err) {
-      return { ok: false, erro: String((err as Error).message ?? err) };
+      const erro = String((err as Error).message ?? err);
+      return { ok: false, erro, incerto: /timeout/i.test(erro) };
     }
   }
 

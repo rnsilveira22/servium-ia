@@ -128,6 +128,17 @@ export const cobrarItem =
     const item = dados[0];
     if (!item || !item.email) return;
 
+    const chave = chaveCobranca(itemId, item.tentativas + 1);
+    const { rows: previa } = await ctx.query<{ status: string }>(
+      'SELECT status FROM mensagens_comunicacao WHERE tenant_id=$1 AND idempotency_key=$2',
+      [job.tenant_id, chave]
+    );
+    if (previa[0]?.status === 'novo') {
+      // B-2 F-1: houve tentativa de envio sem confirmação. Reenviar pode duplicar a cobrança
+      // ao cliente; uma pessoa verifica se o e-mail saiu.
+      await escalarEnvioNaoConfirmado(ctx, job.tenant_id, itemId, item.estado, chave, item.tentativas, deps.serviceId);
+      return;
+    }
     const cfg = limitesDe(item.config);
     const decisao = decidirAcao(
       { estado: item.estado, tentativas: item.tentativas, ultima_cobranca_em: item.ultima_cobranca_em },
@@ -169,12 +180,7 @@ export const cobrarItem =
     }
 
     // ação = cobrar (CA-05: chave determinística por rodada social)
-    const chave = chaveCobranca(itemId, item.tentativas + 1);
-    const dupe = await ctx.query('SELECT 1 FROM mensagens_comunicacao WHERE tenant_id=$1 AND idempotency_key=$2', [
-      job.tenant_id,
-      chave,
-    ]);
-    if (dupe.rowCount) return; // já cobrado nesta rodada ⇒ tick repetido não duplica
+    if (previa.length) return; // já cobrado nesta rodada ⇒ tick repetido não duplica
 
     // PRM-P0.1-E · token de correlação codificando o item e a rodada: quando o
     // cliente responder citando o "Identificador", o runtime vincula a resposta.
@@ -192,6 +198,16 @@ export const cobrarItem =
       }
     }
 
+    // B-2 F-1: a intenção de envio é gravada (e commitada) ANTES do e-mail sair.
+    const reserva = await ctx.query(
+      `INSERT INTO mensagens_comunicacao
+         (tenant_id, item_ciclo_id, direcao, canal, destinatario, remetente, idempotency_key, token_correlacao, status)
+       VALUES ($1,$2,'envio','email',$3,$4,$5,$6,'novo')
+       ON CONFLICT (tenant_id, idempotency_key) DO NOTHING`,
+      [job.tenant_id, itemId, item.email, remetente, chave, tokenCorrelacao]
+    );
+    if (reserva.rowCount === 0) return; // outro worker reservou esta rodada
+
     const resultado = await canal.enviar({
       destinatario: item.email,
       assunto: `Pendência documental: ${item.descricao}`,
@@ -201,13 +217,28 @@ export const cobrarItem =
     });
 
     if (!resultado.ok) {
-      // falha TÉCNICA transitória ⇒ propaga p/ fila (backoff SRV-8), sem tocar cliente
+      // Falha em que o e-mail certamente não saiu: libera a reserva e o retry da fila envia.
+      // Resultado incerto (ex.: timeout): mantém a reserva; o retry vira exceção para uma pessoa.
+      if (!resultado.incerto) {
+        await ctx.query("DELETE FROM mensagens_comunicacao WHERE tenant_id=$1 AND idempotency_key=$2 AND status='novo'", [
+          job.tenant_id,
+          chave,
+        ]);
+      }
       throw new Error(`canal falhou: ${resultado.erro}`);
     }
 
     // Para canal síncrono (FakeChannel / pilot): envio + registro = atômico ⇒ vai direto aguardando.
     // Canal assíncrono real (#18) passaria por cobrado → aguardando em dois steps.
-    if (!podeTransicionar(item.estado, "aguardando")) return;
+    if (!podeTransicionar(item.estado, "aguardando")) {
+      // Item já em 'aguardando' (rodada seguinte): o comportamento anterior não contava a tentativa
+      // aqui (ver follow-up). Só confirma a reserva para não virar falso "envio não confirmado".
+      await ctx.query(
+        `UPDATE mensagens_comunicacao SET status='enviado', message_id=$3 WHERE tenant_id=$1 AND idempotency_key=$2`,
+        [job.tenant_id, chave, resultado.messageId ?? null]
+      );
+      return;
+    }
     const novoEstado = "aguardando";
     await ctx.query('BEGIN');
     try {
@@ -221,18 +252,9 @@ export const cobrarItem =
         return;
       }
       await ctx.query(
-        `INSERT INTO mensagens_comunicacao
-           (tenant_id, item_ciclo_id, direcao, canal, destinatario, remetente, message_id, idempotency_key, token_correlacao, status)
-         VALUES ($1,$2,'envio','email',$3,$4,$5,$6,$7,'enviado')`,
-        [
-          job.tenant_id,
-          itemId,
-          item.email,
-          remetente,
-          resultado.messageId ?? null,
-          chave,
-          tokenCorrelacao,
-        ]
+        `UPDATE mensagens_comunicacao SET status='enviado', message_id=$3
+          WHERE tenant_id=$1 AND idempotency_key=$2`,
+        [job.tenant_id, chave, resultado.messageId ?? null]
       );
       await auditar(ctx, job.tenant_id, 'item_ciclo', itemId, 'cobrar', { rodada: item.tentativas + 1 }, deps.serviceId);
       await ctx.query('COMMIT');
@@ -241,6 +263,43 @@ export const cobrarItem =
       throw err;
     }
   };
+
+async function escalarEnvioNaoConfirmado(
+  ctx: Client,
+  tenantId: string,
+  itemId: string,
+  estado: EstadoItem,
+  chave: string,
+  tentativas: number,
+  serviceId?: string
+): Promise<void> {
+  if (estado !== 'pendente' && estado !== 'aguardando') return;
+  await ctx.query('BEGIN');
+  try {
+    const upd = await ctx.query(`UPDATE itens_ciclo SET estado='excecao', atualizado_em=now() WHERE id=$1 AND estado=$2 RETURNING id`, [
+      itemId,
+      estado,
+    ]);
+    if (upd.rowCount === 0) {
+      await ctx.query('ROLLBACK');
+      return;
+    }
+    await ctx.query(
+      `INSERT INTO excecoes (tenant_id, item_ciclo_id, tipo, motivo, contexto) VALUES ($1,$2,'envio_nao_confirmado',$3,$4)`,
+      [
+        tenantId,
+        itemId,
+        'Tentativa de cobrança sem confirmação de envio. Verifique se o e-mail saiu antes de reenviar.',
+        JSON.stringify({ chave, rodada: tentativas + 1 }),
+      ]
+    );
+    await auditar(ctx, tenantId, 'item_ciclo', itemId, 'escalar', { motivo: 'envio_nao_confirmado', chave }, serviceId);
+    await ctx.query('COMMIT');
+  } catch (err) {
+    await ctx.query('ROLLBACK');
+    throw err;
+  }
+}
 
 /** Varredura periódica (CA-05): enfileira cobranças elegíveis — chaves determinísticas. */
 export const tickCiclos = (serviceId?: string): Handler => async (job, ctx) => {
