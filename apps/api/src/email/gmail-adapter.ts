@@ -90,10 +90,16 @@ export async function exchangeCode(
 
 async function getValidClient(ctx: Client, tenantId: string, cfg: GmailConfig): Promise<gmail_v1.Gmail> {
   const { rows } = await ctx.query<{
+    user_email: string;
     access_token: string;
     refresh_token: string;
     expires_at: Date;
-  }>('SELECT access_token, refresh_token, expires_at FROM gmail_tokens WHERE tenant_id=$1 LIMIT 1', [tenantId]);
+  }>(
+    // Com mais de uma caixa no tenant, usa sempre a mesma (a conectada por último).
+    `SELECT user_email, access_token, refresh_token, expires_at FROM gmail_tokens
+      WHERE tenant_id=$1 ORDER BY atualizado_em DESC, user_email LIMIT 1`,
+    [tenantId]
+  );
   if (rows.length === 0) throw new Error('nenhum token Gmail configurado para este tenant');
 
   const row = rows[0]!;
@@ -109,8 +115,9 @@ async function getValidClient(ctx: Client, tenantId: string, cfg: GmailConfig): 
     const newAccessToken = refreshRes.credentials.access_token ?? '';
     const newExpiry = (refreshRes.credentials.expiry_date ?? Date.now()) / 1000;
     await ctx.query(
-      'UPDATE gmail_tokens SET access_token=$2, expires_at=to_timestamp($3), atualizado_em=now() WHERE tenant_id=$1',
-      [tenantId, newAccessToken, newExpiry]
+      // por caixa: o token renovado de uma conta nunca é gravado nas outras do tenant
+      'UPDATE gmail_tokens SET access_token=$3, expires_at=to_timestamp($4), atualizado_em=now() WHERE tenant_id=$1 AND user_email=$2',
+      [tenantId, row.user_email, newAccessToken, newExpiry]
     );
     oauth2.setCredentials({ access_token: newAccessToken, refresh_token: row.refresh_token });
   }
