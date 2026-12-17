@@ -233,6 +233,9 @@ export class CiclosController {
         `UPDATE itens_ciclo SET estado='aguardando', atualizado_em=now() WHERE id=$1`,
         [itemId]
       );
+      // A pessoa conferiu que o e-mail não saiu: descarta a reserva sem confirmação (B-2 F-1),
+      // senão o motor voltaria a escalar em vez de enviar.
+      await client.query(`DELETE FROM mensagens_comunicacao WHERE item_ciclo_id=$1 AND status='novo'`, [itemId]);
       await client.query(
         `INSERT INTO eventos_auditoria (tenant_id, actor_type, actor_id, entidade, entidade_id, acao, detalhes)
          VALUES ($1,'operador',$2,'item_ciclo',$3,'reenviar','{}'::jsonb)`,
@@ -243,6 +246,12 @@ export class CiclosController {
       await client.query('ROLLBACK');
       throw err;
     }
+    // cobrança direta: a chave do tick (tick:<item>:r<n>) já foi usada pela tentativa sem confirmação
+    await enqueue(client, {
+      tipo: 'item.cobrar',
+      payload: { item_ciclo_id: itemId },
+      idempotencyKey: `reenvio-cobrar:${itemId}:${Date.now()}`,
+    });
     // enfileira tick para processar o item reenviado
     await enqueue(client, {
       tipo: 'ciclo.tick',

@@ -25,9 +25,9 @@ async function limpar() {
 
 const um = async (sql: string, params: unknown[]) => (await admin.query(sql, params)).rows[0]!.id as string;
 
-const cobrar = (canal: CommunicationChannel) =>
+const cobrar = (canal: CommunicationChannel, tentativasDoJob = 1) =>
   cobrarItem({ channel: canal })(
-    { id: itemId, tenant_id: TEN, tipo: 'item.cobrar', payload: { item_ciclo_id: itemId } } as never,
+    { id: itemId, tenant_id: TEN, tipo: 'item.cobrar', payload: { item_ciclo_id: itemId }, tentativas: tentativasDoJob } as never,
     ctx
   );
 
@@ -82,6 +82,19 @@ describe('cobrança · segunda rodada', () => {
 });
 
 describe('cobrança · falha depois do envio (B-2 F-1)', () => {
+  it('retry do mesmo job com reserva recente ⇒ exceção, não fica preso', async () => {
+    await admin.query(
+      `INSERT INTO mensagens_comunicacao (tenant_id,item_ciclo_id,direcao,destinatario,idempotency_key,status)
+       VALUES ($1,$2,'envio','c@r.local',$3,'novo')`,
+      [TEN, itemId, `cobrar:${itemId}:r1`]
+    );
+    const canal = new FakeChannel();
+    await cobrar(canal, 2);
+
+    expect(canal.enviadas).toHaveLength(0);
+    expect((await item()).estado).toBe('excecao');
+  });
+
   it('reserva recente (envio em andamento em outro worker) ⇒ não escala nem reenvia', async () => {
     await admin.query(
       `INSERT INTO mensagens_comunicacao (tenant_id,item_ciclo_id,direcao,destinatario,idempotency_key,status)

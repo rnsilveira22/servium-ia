@@ -137,8 +137,10 @@ export const cobrarItem =
       [job.tenant_id, chave]
     );
     if (previa[0]?.status === 'novo') {
-      // reserva recente = outro worker está enviando agora; não interferir (o próximo tick reavalia)
-      if (previa[0]!.idade_s < RESERVA_EM_ANDAMENTO_S) return;
+      // reserva recente em primeira execução = outro job está enviando agora; não interferir
+      // Só é 'em andamento' na primeira execução do job: numa nova tentativa a anterior já terminou
+      // (falhou, deu timeout ou o processo caiu), então a reserva é um envio sem confirmação.
+      if (job.tentativas <= 1 && previa[0]!.idade_s < RESERVA_EM_ANDAMENTO_S) return;
       // B-2 F-1: houve tentativa de envio sem confirmação. Reenviar pode duplicar a cobrança
       // ao cliente; uma pessoa verifica se o e-mail saiu.
       await escalarEnvioNaoConfirmado(ctx, job.tenant_id, itemId, item.estado, chave, item.tentativas, deps.serviceId);

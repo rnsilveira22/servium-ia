@@ -214,8 +214,24 @@ describe('SRV-17 · fila de exceções e intervenção humana', () => {
     const { rows: novos } = await ctx.query("SELECT id FROM itens_ciclo WHERE ciclo_id=$1 AND estado='excecao'", [ciclo2[0].id]);
     expect(novos.length).toBeGreaterThanOrEqual(1);
 
+    // envio sem confirmação (B-2 F-1): a reserva 'novo' não pode sobreviver ao reenvio decidido por uma pessoa
+    await ctx.query(
+      `INSERT INTO mensagens_comunicacao (tenant_id,item_ciclo_id,direcao,destinatario,idempotency_key,status)
+       VALUES ($1,$2,'envio','x@y.local',$3,'novo')`,
+      [TEN, novos[0].id, `cobrar:${novos[0].id}:r9`]
+    );
     const r = await req.post(`/ciclos/itens/${novos[0].id}/reenviar`).set('Cookie', cookieAdmin);
     expect(r.status).toBe(201);
+    const { rows: reservas } = await ctx.query(
+      "SELECT 1 FROM mensagens_comunicacao WHERE item_ciclo_id=$1 AND status='novo'",
+      [novos[0].id]
+    );
+    expect(reservas).toHaveLength(0);
+    const { rows: jobs } = await ctx.query(
+      "SELECT 1 FROM jobs_fila WHERE tipo='item.cobrar' AND estado='pendente' AND payload->>'item_ciclo_id'=$1",
+      [novos[0].id]
+    );
+    expect(jobs).toHaveLength(1);
 
     const { rows: pos } = await ctx.query('SELECT estado FROM itens_ciclo WHERE id=$1', [novos[0].id]);
     expect(pos[0].estado).toBe('aguardando');
