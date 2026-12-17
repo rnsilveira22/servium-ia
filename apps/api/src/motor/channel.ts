@@ -28,6 +28,8 @@ export interface ResultadoEnvio {
   ok: boolean;
   messageId?: string;
   erro?: string;
+  /** true quando não dá para saber se o e-mail saiu (ex.: timeout): nunca reenviar sozinho. */
+  incerto?: boolean;
 }
 
 /** Anexo de uma mensagem recebida (provider-agnóstico). */

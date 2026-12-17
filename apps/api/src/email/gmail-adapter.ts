@@ -249,16 +249,22 @@ export class GmailAdapter implements CommunicationChannel, Recebedor {
 
       // idempotência: persistir message_id ANTES de retornar ao chamador
       if (messageId) {
-        await this.ctx.query(
-          `INSERT INTO mensagens_gmail (tenant_id, gmail_message_id, direcao, subject, destinatario)
-           VALUES ($1,$2,'envio',$3,$4)
-           ON CONFLICT DO NOTHING`,
-          [this.tenantId, messageId, msg.assunto, msg.destinatario]
-        );
+        try {
+          await this.ctx.query(
+            `INSERT INTO mensagens_gmail (tenant_id, gmail_message_id, direcao, subject, destinatario)
+             VALUES ($1,$2,'envio',$3,$4)
+             ON CONFLICT DO NOTHING`,
+            [this.tenantId, messageId, msg.assunto, msg.destinatario]
+          );
+        } catch (err) {
+          // B-2 F-1: o e-mail já saiu. Devolver erro faria o job reenviar a cobrança.
+          console.error(`gmail: envio ${messageId} sem registro no ledger: ${(err as Error).message}`);
+        }
       }
       return { ok: true, messageId };
     } catch (err) {
-      return { ok: false, erro: String((err as Error).message ?? err) };
+      const erro = String((err as Error).message ?? err);
+      return { ok: false, erro, incerto: /timeout/i.test(erro) };
     }
   }
 
